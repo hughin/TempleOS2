@@ -1,0 +1,18 @@
+#obj files and linked imgs
+*.o
+*.uo
+*.elf
+
+#generated imgs
+os.iso
+fs.img
+
+#user space program binaries (built from c files)
+/shell
+/hello
+/counter
+/crash
+/badptr
+
+#host tool built from mkfs.c
+/mkfs
