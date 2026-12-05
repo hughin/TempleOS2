@@ -9,8 +9,13 @@
 #define SYS_SPAWN    8
 #define SYS_WAIT     9
 #define SYS_GETPID   10
-
-
+#define SYS_UNLINK	 11
+#define SYS_MKDIR	 12
+#define SYS_RMDIR	 13
+#define SYS_CHDIR	 14
+#define SYS_GETCWD	 15
+#define O_CREATE	 1
+#define O_TRUNC		 2
 
 // int 0x80: number in eax, 3 arguments in ebx, ecx, edx, result in eax
 static inline int syscall3(int num, int a, int b, int c) {
@@ -22,6 +27,14 @@ static inline int syscall3(int num, int a, int b, int c) {
     return ret;
 }
 
+static inline int sys_chdir(const char *path){
+	return syscall3(SYS_CHDIR, (int)path, 0, 0);
+}
+
+static inline int sys_getcwd(char *buf, unsigned int size) {
+	return syscall3(SYS_GETCWD, (int)buf, (int)size, 0);
+}
+
 static inline int sys_getpid(void) {
 	return syscall3(SYS_GETPID, 0, 0, 0);
 }
@@ -29,6 +42,12 @@ static inline int sys_getpid(void) {
 static inline int sys_open(const char *path) { 
 	return syscall3(SYS_OPEN, (int)path, 0, 0); 
 }
+
+static inline int sys_openf(const char *path, int flags)
+{ return syscall3(SYS_OPEN, (int)path, flags, 0); }
+
+static inline int sys_unlink(const char *path)
+{ return syscall3(SYS_UNLINK, (int)path, 0, 0); }
 
 static inline int sys_read(int fd, void *buf, unsigned int len) { 
 	return syscall3(SYS_READ, fd, (int)buf, (int)len); 
@@ -48,6 +67,14 @@ static inline int sys_spawn(const char *path) {
 
 static inline int sys_wait(int pid) { 
 	return syscall3(SYS_WAIT, pid, 0, 0); 
+}
+
+static inline int sys_mkdir(const char *path) { 
+	return syscall3(SYS_MKDIR, (int)path, 0, 0); 
+}
+
+static inline int sys_rmdir(const char *path) { 
+	return syscall3(SYS_RMDIR, (int)path, 0, 0); 
 }
 
 static inline __attribute__((noreturn)) void sys_exit(int code) {

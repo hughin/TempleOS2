@@ -41,8 +41,8 @@ static int console_read(struct vfs_node *n, unsigned int off, void *buf, unsigne
     return (int)got;
 }
 
-static const struct vfs_ops console_ops  = { console_read, console_write, 0 };
-static const struct vfs_ops keyboard_ops = { console_read, 0, 0 };     // read-only 
+static const struct vfs_ops console_ops  = { console_read, console_write, 0, 0, 0, 0 };
+static const struct vfs_ops keyboard_ops = { console_read, 0, 0, 0, 0, 0 };     // read-only 
 
 static void devfs_add(const char *name, const struct vfs_ops *ops)
 {
@@ -63,7 +63,7 @@ static struct vfs_node *devfs_lookup(struct vfs_node *dir, const char *name)
     return 0;
 }
 
-static const struct vfs_ops devfs_dir_ops = { 0, 0, devfs_lookup };
+static const struct vfs_ops devfs_dir_ops = { 0, 0, devfs_lookup, 0, 0, 0 };
 
 void devfs_init(void)
 {

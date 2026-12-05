@@ -1,4 +1,4 @@
-OBJECTS = loader.o kmain.o io.o fb.o serial.o log.o gdt.o gdt_asm.o idt.o idt_asm.o pic.o keyboard.o pfa.o kheap.o tss.o tss_asm.o user_enter.o syscall.o fs.o vfs.o initfs.o devfs.o exceptions.o process.o context_switch.o timer.o
+OBJECTS = loader.o kmain.o io.o fb.o serial.o log.o gdt.o gdt_asm.o idt.o idt_asm.o pic.o keyboard.o pfa.o kheap.o tss.o tss_asm.o user_enter.o syscall.o fs.o vfs.o initfs.o devfs.o exceptions.o process.o context_switch.o timer.o ramfs.o
 CC = gcc
 CFLAGS = -m32 -nostdlib -fno-builtin -fno-stack-protector \
 	-nostartfiles -nodefaultlibs -Wall -Wextra -Werror -c 
@@ -45,6 +45,7 @@ kernel.elf: $(OBJECTS)
 	ld $(LDFLAGS) $(OBJECTS) -o kernel.elf
 
 os.iso: kernel.elf fs.img
+	mkdir -p iso/boot iso/modules
 	cp kernel.elf iso/boot/kernel.elf
 	cp fs.img iso/modules/fs.img
 	genisoimage -R		\

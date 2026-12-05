@@ -54,7 +54,7 @@ static int initfs_dir_read(struct vfs_node *n, unsigned int off, void *buf, unsi
     return (int)got;
 }
 
-static const struct vfs_ops initfs_file_ops = { initfs_read, 0, 0 };   // write = 0: read-only 
+static const struct vfs_ops initfs_file_ops = { initfs_read, 0, 0, 0, 0, 0 }; 
 
 static struct vfs_node *initfs_lookup(struct vfs_node *dir, const char *name)
 {
@@ -78,7 +78,7 @@ static struct vfs_node *initfs_lookup(struct vfs_node *dir, const char *name)
     return n;
 }
 
-static const struct vfs_ops initfs_dir_ops = { initfs_dir_read, 0, initfs_lookup };
+static const struct vfs_ops initfs_dir_ops = { initfs_dir_read, 0, initfs_lookup, 0, 0, 0 };
 
 void initfs_init(void)
 {

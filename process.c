@@ -195,6 +195,10 @@ struct process *process_create(const char *path)
     	p->fds[i].node = 0;
     	p->fds[i].offset = 0;
     }
+
+    p->cwd[0] = '/';							//every processs starts at the root
+    p->cwd[1] = '\0';
+
     struct vfs_node *con = vfs_lookup("/dev/console");
     if(con) {
     	p->fds[0].node = con;

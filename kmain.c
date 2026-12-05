@@ -62,6 +62,7 @@ int kmain(unsigned int kernel_virtual_start_arg, unsigned int kernel_virtual_end
     }
     initfs_init();          // mounts "/"    
     devfs_init();           // mounts "/dev" 
+    ramfs_init();			// mounts "/tmp"
 
     // quick /dev/console test (write only, no interrupts needed) 
     struct vfs_node *con = vfs_lookup("/dev/console");

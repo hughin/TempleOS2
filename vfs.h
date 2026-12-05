@@ -7,6 +7,10 @@
 #define VFS_DEV      3
 #define VFS_EXEC	 4
 #define VFS_NAME_MAX 32
+#define O_CREATE	 1 			// Create file if it doesn't exist
+#define O_TRUNC		 2			// throw away existing contents
+
+void ramfs_init(void);
 
 struct vfs_node;
 
@@ -14,6 +18,9 @@ struct vfs_ops {
     int (*read) (struct vfs_node *n, unsigned int off, void *buf, unsigned int len);
     int (*write)(struct vfs_node *n, unsigned int off, const void *buf, unsigned int len);
     struct vfs_node *(*lookup)(struct vfs_node *dir, const char *name);
+    struct vfs_node *(*create)(struct vfs_node *dir, const char *name, unsigned int type); //type is VFS_FILE or VFS_DIR
+    int (*unlink)(struct vfs_node *dir, const char *name, unsigned int type); // type is whats expected to be removed
+    int (*truncate)(struct vfs_node *n);
 };
 
 struct vfs_node {

@@ -1,3 +1,4 @@
+For build instructions, see [BUILD.md](BUILD.md).
 This OS was made as a study of OS structure and implementation, based on "The 
 Little Book About OS Development" by Erik Helin and Adam Renberg. An OS is the
 foundation of a computer system, providing essential functions and managing
@@ -16,6 +17,7 @@ Protection/Interrupts
    processes
  - Validation of memory access from system calls (no kernel access)
 Files:
- - Read only file system with access to programs and .txt files
+ - writable in-RAM file system, inodes, subdirectories, with programs/txt files
  - Running of simple compiled .c programs loaded from file system
  - Printing .txt files to the screen
+ - shell commands ls[dir], cd, pwd, cat, echo > file, mkdir, rm, rmdir, run

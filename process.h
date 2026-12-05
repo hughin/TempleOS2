@@ -37,6 +37,7 @@ struct process {
     uint32_t user_esp;                //  initial user stack pointer
 
     uint32_t frames[PROC_FRAMES];     // every physical page this process owns, so exit can free them
+    char cwd[64];					  // current working directory
     struct open_file fds[MAX_FDS];
 };
 
