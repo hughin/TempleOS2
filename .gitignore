@@ -13,6 +13,9 @@ fs.img
 /counter
 /crash
 /badptr
+/sleeper
 
 #host tool built from mkfs.c
 /mkfs
+
+
