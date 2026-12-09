@@ -21,21 +21,24 @@ static int console_write(struct vfs_node *n, unsigned int off, const void *buf, 
 static int console_read(struct vfs_node *n, unsigned int off, void *buf, unsigned int len)
 {
     (void)n; (void)off;
-    if (len == 0) return 0;
+    if (len == 0) {
+    	return 0;
+    }
 
     char *out = (char *)buf;
     int c;
 
     while ((c = kbd_read_char()) < 0) {
-        process_yield();                          // let other processes run 
-        __asm__ volatile ("sti; hlt; cli");       // nothing to do: sleep until an interrupt 
+        process_sleep(&kbd_wait); //nothing typed. sleep until keyboard handler wakes us
     }
     out[0] = (char)c;
 
     unsigned int got = 1;
     while (got < len) {
         c = kbd_read_char();
-        if (c < 0) break;
+        if (c < 0) {
+        	break;
+        }
         out[got++] = (char)c;
     }
     return (int)got;

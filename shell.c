@@ -69,23 +69,12 @@ static void cmd_help(void) {
     print("  mkdir <path>              make a directory (only in /tmp)\n");
     print("  rm <path>                 delete a file (only in /tmp)\n");
     print("  rmdir <path>              delete an empty directory\n");
-    print("  run <path><program>       start a program (add & to run in background)\n");
+    print("  run <program>             start a program (add & to run in background)\n");
+    print("  ps                        list processes and their states\n");
     print("  exit                      leave the shell\n");
     print("\nThere are demos for multitasking (counter), protection (crash),\n");
     print("and syscall validation (badptr)\n");
 }
-
-/* true if every byte is printable ASCII, newline or tab */
-/*
-static int is_text(const char *b, int n)
-{
-    for (int i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)b[i];
-        if (c == '\n' || c == '\t') continue;
-        if (c < ' ' || c > '~') return 0;
-    }
-    return 1;
-}*/
 
 static void cmd_cat(const char *name) {
     char buf[64];
@@ -313,6 +302,8 @@ int main(void)
         	cmd_mkdir(arg);
         } else if (u_streq(cmd, "rmdir")) {
         	cmd_rmdir(arg);
+        } else if (u_streq(cmd, "ps")){
+        	sys_ps();
         } else {
             print("unknown command: ");
             print(cmd);

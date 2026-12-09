@@ -1,0 +1,41 @@
+kmain: higher half, serial up
+pfa_init: total_pages=8192
+kmain: pfa_init done
+kheap: arena at c012a950, 8192 units
+console via vfs ok
+free pages before processes: 7832
+templeOS 2.0 shell - type 'help'
+/> run sdlleeper &
+[started pid 2]
+/> ps
+pid state 
+1    running
+2    sleeping
+/> sleeper (pid 2): woke up 1 of 5
+sleeper (pid 2): woke up 2 of 5
+run countsleeper (pid 2): woke up 3 of 5
+er &
+[started pid 3]
+/> pssleeper (pid 2): woke up 4 of 5
+counter (pid 3): step 1 of 10
+
+pid state 
+1    running
+2    sleeping
+3    ready
+/> counter (pid 3): step 2 of 10
+counter (pid 3): step 3 of 10
+counter (pid 3): step 4 of 10
+sleeper (pid 2): woke up 5 of 5
+process 2 exited with code 0
+
+reaped process 2 (free pages: 7822)
+counter (pid 3): step 5 of 10
+counter (pid 3): step 6 of 10
+counter (pid 3): step 7 of 10
+counter (pid 3): step 8 of 10
+counter (pid 3): step 9 of 10
+counter (pid 3): step 10 of 10
+process 3 exited with code 0
+
+reaped process 3 (free pages: 7827)

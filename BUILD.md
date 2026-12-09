@@ -15,4 +15,4 @@ sudo apt install -build-essential gcc-multilib nasm genisoimage bochs bochs-sdl 
 make run
 ```
 
-Compiles the kernel, user programs, packs them into a file system image, builds a bootable ISO os.iso and starts it in Bochs. Shell program starts in the Bochs window. 
+This compiles the kernel, user programs, packs them into a file system image, builds a bootable ISO os.iso and starts it in Bochs. A shell program starts in the Bochs window. 

@@ -13,6 +13,7 @@ enum proc_state {
     PROC_UNUSED = 0,
     PROC_READY,
     PROC_RUNNING,
+    PROC_SLEEPING,
     PROC_DEAD
 };
 
@@ -27,7 +28,9 @@ struct open_file{
 struct process {
     uint32_t        pid;
     enum proc_state state;
-
+    void *chan; 					  // wait channel; matches sleep() w wakeup()
+    uint32_t wake_tick;				  // for clock sleepers. the tick at which to wake up
+    
     uint32_t pd_phys;                 //  physical address of the page directory (goes in cr3)
 
     uint32_t kstack_top;              //  top of this process's kernel stack (goes in tss.esp0)
@@ -50,5 +53,9 @@ int process_user_range_ok(uint32_t addr, uint32_t len, int need_write);
 unsigned char process_color(void);					// VGA color for the current process's output 
 int process_wait(uint32_t pid);      				// block until process `pid` has finished 
 
+void process_sleep(void *chan);						// block until process_wakeup(chan)
+void process_wakeup(void *chan);					// make every process asleep on chan READY
+void process_wakeup_due(void *chan, uint32_t now);	// like process_wakeup, but only sleepers whose wake_tick has come
+void process_dump(void);							// print process table
 
 #endif

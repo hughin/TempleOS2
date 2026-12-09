@@ -7,6 +7,8 @@
 #include "exceptions.h"
 #include "timer.h"
 #include "pic.h"
+#include "process.h"
+#include "keyboard.h"
 
 #define KBD_DATA_PORT 0x60
 #define PIC1_CMD	  0x20
@@ -24,6 +26,8 @@ static volatile unsigned int  kbd_tail = 0;   // written by readers
 static int kbd_shift = 0;      // bit 0 = left shift held, bit 1 = right shift held 
 static int kbd_caps  = 0;      // caps lock on 
 static int kbd_ext   = 0;      // the previous byte was the 0xE0 "extended key" prefix 
+
+char kbd_wait;				   // its address is the sleep channel; the value is never used
 
 void kbd_push(char c)
 {
@@ -139,6 +143,7 @@ void interrupt_handler(struct cpu_state *r){
 				char c = use_shift ? kbd_us_shift[code] : base;
 				if (c != 0) {
 					kbd_push(c);
+					process_wakeup(&kbd_wait); //wake whoever is waiting for a key
 				}
 			}
 		}

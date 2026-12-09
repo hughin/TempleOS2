@@ -3,9 +3,7 @@
 #include "serial.h"
 #include "process.h"
 #include "vfs.h"
-
-#define USER_SPACE_TOP 0xC0000000u 
-#define NUM_PID_COLORS (sizeof(pid_colors) / sizeof(pid_colors[0]))
+#include "timer.h"
 
 static int copy_user_string(char *dst, const char *usrc, unsigned int max)
 {
@@ -376,6 +374,14 @@ void syscall_dispatch(struct cpu_state *r)
     	break;
     case SYS_GETCWD:
     	r->eax = (uint32_t)sys_getcwd((char *)r->ebx, r->ecx);
+    	break;
+    case SYS_SLEEP:
+    	timer_sleep(r->ebx);		  //ebx = number of ticks
+    	r->eax = 0;
+    	break;
+    case SYS_PS:
+    	process_dump();
+    	r->eax = 0;
     	break;
     default:
         r->eax = (uint32_t)-1;        // unknown syscall

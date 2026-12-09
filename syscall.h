@@ -18,6 +18,8 @@
 #define SYS_RMDIR	13
 #define SYS_CHDIR	14
 #define SYS_GETCWD	15
+#define SYS_SLEEP	16
+#define SYS_PS		17
 
 void syscall_dispatch(struct cpu_state *r);
 

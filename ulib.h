@@ -14,6 +14,8 @@
 #define SYS_RMDIR	 13
 #define SYS_CHDIR	 14
 #define SYS_GETCWD	 15
+#define SYS_SLEEP	 16
+#define SYS_PS		 17
 #define O_CREATE	 1
 #define O_TRUNC		 2
 
@@ -132,6 +134,14 @@ static inline unsigned int u_put_int(char *dst, unsigned int pos, int v)
     	return u_put_uint(dst, pos, 0u - (unsigned int)v);
     }
     return u_put_uint(dst, pos, (unsigned int)v);
+}
+
+static inline int sys_sleep(unsigned int ticks){
+	return syscall3(SYS_SLEEP, (int)ticks, 0, 0);
+}
+
+static inline int sys_ps(void){
+	return syscall3(SYS_PS, 0, 0, 0);
 }
 
 #endif

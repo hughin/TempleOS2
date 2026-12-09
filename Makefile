@@ -11,7 +11,7 @@ USER_CFLAGS = -m32 -ffreestanding -fno-builtin -fno-pie -fno-stack-protector \
               -fno-tree-loop-distribute-patterns -mpreferred-stack-boundary=2 \
               -Os -Wall -Wextra -Werror
 
-USER_PROGS = shell hello counter crash badptr
+USER_PROGS = shell hello counter crash badptr sleeper
 DATA_FILES = hello.txt readme.txt
 
 all: os.iso

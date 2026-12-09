@@ -32,10 +32,20 @@ void timer_init(void)
 void timer_tick(void)
 {
     ticks++;
+    process_wakeup_due((void *)&ticks, ticks); //wakes only sleepers whose time has come
     process_timer_tick();
 }
 
 uint32_t timer_ticks(void)
 {
     return ticks;
+}
+
+void timer_sleep(uint32_t n){
+	uint32_t wake = ticks + n;
+	current_process->wake_tick = wake; //tell timer when to wake us
+
+	while((int)(ticks - wake) < 0){
+		process_sleep((void*)&ticks);
+	}
 }

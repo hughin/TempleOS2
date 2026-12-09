@@ -18,7 +18,8 @@ extern uint32_t boot_page_directory[];
 static struct process procs[MAX_PROCS];
 static uint8_t kstacks[MAX_PROCS][KSTACK_SIZE] __attribute__((aligned(16)));
 static uint32_t next_pid = 1;
-static uint32_t boot_esp;          // where kmain's stack gets saved on the first switch
+static uint32_t scheduler_esp;	   // saved esp of the scheduler, which runs on kmains boot stack
+static unsigned int last_run = 0;  // slot of the process that ran last; round robin starts after it
 static uint32_t boot_cr3;		   // kernel's own page directory, saved at first start
 
 struct process *current_process = 0;
@@ -43,7 +44,7 @@ static void zero_page(uint32_t phys)
 
 /*Free the frames of every dead process and release its slot.
  must only run on a live context (never on a dead process's own stack/cr3). 
- called when a new processs starts, or a process resumes*/
+ called in scheduler*/
 static void reap_dead(void)
 {
     for (unsigned int i = 0; i < MAX_PROCS; i++) {
@@ -102,7 +103,6 @@ unsigned char process_color(void)
  * switch_context "returns" here the first time the process is scheduled. */
 static void process_entry(void)
 {
-	reap_dead();                   //clean up dead processes
     enter_user_mode(current_process->user_eip,
                     current_process->user_esp,
                     current_process->pd_phys);
@@ -182,6 +182,7 @@ struct process *process_create(const char *path)
     // 6. fill in the process structure 
     p->pid        = next_pid++;
     p->state      = PROC_READY;
+    p->chan		  = 0;
     p->pd_phys    = pd_phys;
     p->kstack_top = (uint32_t)&kstacks[slot][KSTACK_SIZE];
     p->user_eip   = 0x00000000;
@@ -221,111 +222,176 @@ struct process *process_create(const char *path)
     return p;
 }
 
-///Switch from the current context (a process, or kmain's boot stack) to `next`. 
-static void switch_to(struct process *next)
-{
-    struct process *prev = current_process;
-    uint32_t *save = prev ? &prev->saved_esp : &boot_esp;
+// SCHEDULING
+/*
+processes never switch directly to each other. process gives up CPU
+sets its own state (READY, SLEEPING, DEAD) and calls sched(), which
+switches to the scheduler. the scheduler picks next process.
+*/
 
-    if (prev && prev->state == PROC_RUNNING) {
-    	prev->state = PROC_READY;
-    }
-    next->state = PROC_RUNNING;
-    current_process = next;
-    slice_left = TIME_SLICE_TICKS;
+//give up the CPU. the caller must already have set its own state, with interrupts off
 
-    tss_set_kernel_stack(next->kstack_top);   // next trap lands on next's kernel stack 
-    load_cr3(next->pd_phys);                  // next's address space                   
-    switch_context(save, next->saved_esp);    // swap kernel stacks                   
-
-    reap_dead(); //clean up dead processes when switched back to
+static void sched(void){
+	switch_context(&current_process->saved_esp, scheduler_esp);
+	//we are so back; scheduler chose us again
 }
 
-// No runnable process left: return to kmain's boot context. 
-static void switch_to_boot(void)
-{
-    struct process *prev = current_process;     // the dying process 
-    current_process = 0;
-    load_cr3(boot_cr3);                         // leave the dead process's address space 
-    switch_context(&prev->saved_esp, boot_esp); // resumes inside switch_to, in process_start 
+//round robin. the first READY process after the one that ran last. 
+static struct process *pick_next(void){
+	for(unsigned int i = 1; i <= MAX_PROCS; i++){
+		struct process *p = &procs[(last_run+i) % MAX_PROCS];
+		if(p->state == PROC_READY){
+			return p;
+		}
+	}
+
+	return 0;
 }
 
-// Round-robin: first READY process after the current one. 
-static struct process *pick_next(void)
-{
-    unsigned int start = current_process
-                       ? (unsigned int)(current_process - procs) + 1
-                       : 0;
-    for (unsigned int i = 0; i < MAX_PROCS; i++) {
-        struct process *p = &procs[(start + i) % MAX_PROCS];
-        if (p->state == PROC_READY) return p;
-    }
-    return 0;
+//is any process still READY, RUNNING, SLEEPING?
+static int any_alive(void){
+	for(unsigned int i = 0; i < MAX_PROCS; i++){
+		enum proc_state s = procs[i].state;
+		if(s == PROC_READY || s == PROC_RUNNING || s == PROC_SLEEPING){
+			return 1;
+		}
+	}
+	return 0;
 }
 
-void process_yield(void)
-{
-    struct process *next = pick_next();     // first READY process after us 
-    if (!next) return;                      // nobody else to run: keep going 
-    switch_to(next);                        // we resume here when switched back to 
+//run on kmain's boot stack. return when no process is left.
+static void scheduler(void){
+	for(;;){
+		struct process *next = pick_next();
+
+		if(next){
+			last_run = (unsigned int)(next - procs);
+			next->state = PROC_RUNNING;
+			current_process = next;
+			slice_left = TIME_SLICE_TICKS;
+
+			tss_set_kernel_stack(next->kstack_top);		// its next trap lands on its own kernel stack
+			load_cr3(next->pd_phys);					//its address space
+			switch_context(&scheduler_esp, next->saved_esp);
+
+			//process gave up CPU (yielded, went to sleep, or exited)
+			load_cr3(boot_cr3);
+			current_process = 0;
+			reap_dead();
+		} else if(any_alive()){
+			//everyone is asleep: enable interruptsd and halt until one arrives.
+			//"sti: hlt" is safe: no interrupt is taken between the two instructions
+			__asm__ volatile ("sti; hlt; cli");
+		} else{
+			return;
+		}
+	}
 }
 
-int process_wait(uint32_t pid) {
-    if (current_process && current_process->pid == pid) {
-    	return -1;   // can't wait for yourself
-    }
-
-    for (;;) {
-        int alive = 0;
-        for (unsigned int i = 0; i < MAX_PROCS; i++) {
-            if (procs[i].pid == pid &&
-                (procs[i].state == PROC_READY || procs[i].state == PROC_RUNNING)) {
-            	alive = 1;
-            }
-                
-        }
-        if (!alive){
-        	 return 0;          // finished (or already reaped, or never existed)
-        }
-        process_yield();
-    }
+void process_yield(void){
+	if(!current_process){
+		return;
+	}
+	current_process->state = PROC_READY;
+	sched();
 }
 
-void process_timer_tick(void)
-{
-    if (!current_process) return;
-
-    if (slice_left > 1) {               // slice not used up yet 
-        slice_left--;
-        return;
-    }
-    slice_left = TIME_SLICE_TICKS;
-    process_yield();                    // if nobody else is READY, this just returns 
+/*
+block calling process until someone calls process_wakeup(chan).
+call it in a loop that re-checks the condition, and only with interrupts off.
+everything inside a sys call is: "check the condition, then sleep"
+atomic, so a wakeup cant slip between and be lost
+*/
+void process_sleep(void *chan){
+	current_process->chan = chan;
+	current_process->state = PROC_SLEEPING;
+	sched();
 }
 
-void process_start(struct process *p) {
-    boot_cr3 = read_cr3();         // remember kernel page directory
-    switch_to(p);                  // saves kmain's stack in boot_esp, never comes back 
-    
-    //reached when last process is exited and back on kmain
-    log_printf("all processes finished; free pages: %d\n", (int)pfa_free_count());
-    
-    return;
-    //for (;;) __asm__ volatile ("cli; hlt");
+//make every process sleeping on chan READY. safe to call from interrupt handler
+void process_wakeup(void *chan){
+	for(unsigned int i = 0; i < MAX_PROCS; i++){
+		if(procs[i].state == PROC_SLEEPING && procs[i].chan == chan){
+			procs[i].state = PROC_READY;
+			procs[i].chan = 0;
+		}
+	}
 }
 
-void process_exit(int code)
-{
-    log_printf("\nprocess %d exited with code %d\n", (int)current_process->pid, code);
-    current_process->state = PROC_DEAD; 
+//like process_wakeup. but only for sleepers whose wake_tick is "now" or earlier.
+//the timer uses it, so a process sleeping for 200 ticks is woken once, not 200 times
+void process_wakeup_due(void *chan, uint32_t now){
+	for(unsigned int i = 0; i < MAX_PROCS; i++){
+		struct process *p = &procs[i];
+		if(p->state == PROC_SLEEPING && p->chan == chan && (int)(now - p->wake_tick) >= 0){
+			p->state = PROC_READY;
+			p->chan = 0;
+		}
+	}
+}
 
-    struct process *next = pick_next();
-    if (next) {
-        log_printf("switching to process %d\n", (int)next->pid);
-    	switch_to(next);               // the dead process's stack is abandoned
-    } else {
-    	switch_to_boot();
-    }
 
-    for (;;) { }                   //shouldnt reach
+//block until process "pid" has finished
+int process_wait(uint32_t pid){
+	if(current_process && current_process->pid == pid){
+		return -1; 								//cant wait for yourself
+	}
+
+	for(;;){
+		struct process *target = 0;
+		for(unsigned int i = 0; i < MAX_PROCS; i++){
+			enum proc_state s = procs[i].state;
+			if(procs[i].pid == pid && 
+				(s == PROC_READY || s == PROC_RUNNING || s == PROC_SLEEPING)){
+				target = &procs[i];
+			}
+		}
+		if(!target){
+			return 0;				//finished, already reaped, or never existed
+		}
+
+		process_sleep(target);		//process_exit wakes everyone sleeping on process
+	}
+}
+
+void process_timer_tick(void){
+	if(!current_process){
+		return; 					//scheduler is idling
+	}
+
+	if(slice_left > 1){
+		slice_left--;
+		return;
+	}
+	slice_left = TIME_SLICE_TICKS;
+	process_yield();
+}
+
+void process_start(struct process *first){
+	boot_cr3 = read_cr3();
+
+	last_run = ((unsigned int)(first - procs) + MAX_PROCS - 1) % MAX_PROCS; //so "first" runs first
+
+	scheduler();					//returns whene every process is finished
+
+	log_printf("all processes finished. free pages: %d\n", (int)pfa_free_count());
+}
+
+void process_exit(int code){
+	log_printf("process %d exited with code %d\n", (int)current_process->pid, code);
+	current_process->state = PROC_DEAD;
+	process_wakeup(current_process);	//wake anyone waiting for us
+	sched();							//never returns. scheduler reaps this
+	for(;;){}
+}
+
+void process_dump(void){
+	static const char *names[] = {"unused", "ready", "running", "sleeping", "dead"};
+	log_printf("pid state \n");
+	for(unsigned int i = 0; i < MAX_PROCS; i++){
+		if(procs[i].state == PROC_UNUSED){
+			continue;
+		}
+		log_printf("%d    %s\n", (int)procs[i].pid, names[procs[i].state]);
+	}
 }
